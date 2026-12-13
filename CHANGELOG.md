@@ -1,5 +1,13 @@
 # Changes
 
+## 0.4.0
+
+Added portable HTML reports with a searchable, sortable table, print support, full JSON export and exclusive output creation. Added --version and a project-specific SVG mark.
+
+## 0.3.0
+
+Attribute each instant of a trace to its deepest active operations. Use --frontier and optional repeatable --limit checks. The earlier output is unchanged when these flags are omitted.
+
 ## 0.2.0
 
 Find hidden parallel work and the time uniquely occupied by each child span. Run with --concurrency to include this analysis.

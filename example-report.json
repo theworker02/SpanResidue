@@ -1,0 +1,98 @@
+{
+  "spans": {
+    "root": {
+      "total": 100,
+      "exclusive": 30
+    },
+    "read": {
+      "total": 40,
+      "exclusive": 40
+    },
+    "parse": {
+      "total": 50,
+      "exclusive": 50
+    }
+  },
+  "frontier": {
+    "busy": 100,
+    "parallel": 20,
+    "peak": 2,
+    "segments": [
+      {
+        "start": 0,
+        "end": 10,
+        "active": [
+          "root"
+        ]
+      },
+      {
+        "start": 10,
+        "end": 30,
+        "active": [
+          "read"
+        ]
+      },
+      {
+        "start": 30,
+        "end": 50,
+        "active": [
+          "parse",
+          "read"
+        ]
+      },
+      {
+        "start": 50,
+        "end": 80,
+        "active": [
+          "parse"
+        ]
+      },
+      {
+        "start": 80,
+        "end": 100,
+        "active": [
+          "root"
+        ]
+      }
+    ],
+    "ranking": [
+      {
+        "id": "parse",
+        "path": [
+          "root",
+          "parse"
+        ],
+        "solo": 30,
+        "shared": 20,
+        "attributed": 40.0
+      },
+      {
+        "id": "read",
+        "path": [
+          "root",
+          "read"
+        ],
+        "solo": 20,
+        "shared": 20,
+        "attributed": 30.0
+      },
+      {
+        "id": "root",
+        "path": [
+          "root"
+        ],
+        "solo": 30,
+        "shared": 0,
+        "attributed": 30.0
+      }
+    ]
+  },
+  "checks": [
+    {
+      "field": "parallel",
+      "maximum": 20,
+      "actual": 20,
+      "passed": true
+    }
+  ]
+}

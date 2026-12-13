@@ -1,8 +1,63 @@
-# SpanResidue
+<p align="center"><img src="assets/logo.svg" width="90" height="90" alt="SpanResidue logo"></p>
+<h1 align="center">SpanResidue</h1>
+<p align="center">Measure exclusive span time, sibling overlap and wall-time shares across concurrent operations.</p>
+<p align="center"><a href="#quick-start">Quick start</a> · <a href="#reading-the-report">Report guide</a> · <a href="docs/reference.md">Reference</a> · <a href="CHANGELOG.md">Changes</a> · <a href="LICENSE">MIT license</a></p>
 
-**Find hidden parallel work and the time uniquely occupied by each child span.**
+## About
 
-## Try the advanced analysis
+Adding child durations can give a total longer than the request itself. SpanResidue sweeps the span boundaries, identifies the deepest active operations and divides each interval among them. This gives a time budget that can be reconciled with the trace.
+
+SpanResidue is a local Python tool from Magnexis. You can pipe results into another process, check a threshold in a build or send a colleague a self-contained HTML report. Analysis runs on your machine without a server, an account or third-party runtime packages.
+
+![SpanResidue offline report showing operations by attributed time from the supplied fixture](assets/report.png)
+
+## Quick start
+
+Use Python 3.11 or newer on Windows, macOS or Linux. Download the [release source](https://github.com/theworker02/SpanResidue/releases/latest) and extract it, or clone the repository.
+
+~~~sh
+git clone https://github.com/theworker02/SpanResidue.git
+cd SpanResidue
+python spanresidue.py --version
+~~~
+
+From the repository root, run the small synthetic example first.
+
+~~~sh
+python spanresidue.py spans.json
+~~~
+
+To inspect the execution timeline results, run
+
+~~~sh
+python spanresidue.py spans.json --frontier --limit parallel=20 --html review.html
+~~~
+
+Open the new file in your browser. The terminal still prints JSON. A report cannot replace an existing file, so choose a different filename for the next run. If your system uses python3 or py, substitute that executable for python.
+
+## Reading the report
+
+Read and parse overlap for 20 units. Each receives ten of those units, so the combined attribution still matches the 100-unit trace.
+
+The screenshot uses this same example. The table shows **operations by attributed time**. Use the column headings to sort, type in the filter to narrow the rows, or expand the JSON to inspect the complete analysis. Bars compare the absolute values in the second column. The numbers retain their signs. **Save JSON** always exports the full result. **Print report** uses the visible table.
+
+Use one clock domain per file. Reconcile skewed timestamps before analysis and investigate unexpected overlap against the source trace.
+
+## Input contract
+
+Pass a JSON list of spans with unique string id, optional parent id and integer start/end in one time unit. Children must fall inside parents. Exclusive time subtracts the union of direct child intervals. This measures wall time, not CPU usage.
+
+See the [command reference](docs/reference.md) for assumptions, output fields, and the interpretation of edge cases. The [example JSON](example-report.json) is a complete result you can use to develop an integration.
+
+## Choosing an analysis
+
+### Execution timeline
+
+A frontier contains active spans with no active child. Each segment splits wall time equally among the frontier. This prevents parent and child spans from claiming the same time. The ranking distinguishes solo work from shared work and includes a path to each operation. Independent roots are treated as concurrent within one trace.
+
+The example gives read 20 units alone and half of a 20-unit overlap. Its attributed total is 30. The sum of attributed time should equal busy time within rounding error. The segments are observations of overlap, not a causal critical path. Memory grows with the number of active IDs emitted per segment.
+
+### Find hidden parallel work and the time uniquely occupied by each child span
 
 ~~~sh
 python spanresidue.py spans.json --concurrency
@@ -12,50 +67,38 @@ For each parent the report gives a histogram of direct child concurrency, peak s
 
 The sweep treats intervals as half-open. Zero-duration children consume no time and nested children count only at their own parent.
 
-The extra report appears under "concurrency". Omit --concurrency for the original JSON shape. For Python callers, call analyze first to validate the inputs, then call concurrency with the same paths.
+The selectors can be combined in one invocation. The default mode reports an index of sections in HTML. Use the frontier option to see the dedicated table shown above.
 
-<details>
-<summary>Example output for the concurrency field</summary>
+## Build checks
 
-~~~json
-{
-  "root": {
-    "histogram": {
-      "0": 30,
-      "1": 50,
-      "2": 20
-    },
-    "peak": 2,
-    "solo": {
-      "read": 20,
-      "parse": 30
-    },
-    "double_counted_time": 20
-  }
-}
+Use repeatable limits when a result should affect a build. Each check uses a numeric field in the frontier object. Equality passes. Base your threshold on representative inputs. The value below intentionally fails against the bundled sample.
+
+~~~sh
+python spanresidue.py spans.json --frontier --limit parallel=19
 ~~~
 
-</details>
+| Status | Meaning | Action |
+| --- | --- | --- |
+| 0 | Analysis completed and all supplied limits passed | Read the JSON before interpreting findings |
+| 1 | A measured value exceeded a limit | Inspect the checks array and the report |
+| 2 | A command, input or file operation was invalid | Read standard error and correct the invocation |
 
-## Basic usage
+## Troubleshooting
 
-From this directory on Windows, macOS or Linux with Python 3.11+.
+- **The output file already exists.** Choose a fresh path with an .html suffix in a writable folder.
+- **A field is missing.** Check the selector and compare your result with the example. The default command omits optional analyses.
+- **The report opens without the interactive table.** Allow local scripts for this trusted file or use the JSON section. The report makes no network requests.
+- **A fixture cannot be found.** Run the command from the extracted project directory. Keep the Python modules and assets folder together.
 
-```sh
-python spanresidue.py spans.json
+## Development
+
+~~~sh
 python -m unittest -v
-```
+python spanresidue.py --help
+~~~
 
-## Baseline input and interpretation
+Start with [the contribution guide](CONTRIBUTING.md) for repository structure and validation steps. Read [security and data handling](SECURITY.md) before sharing inputs or reports.
 
-Pass a JSON list of spans with unique string id, optional parent id and integer start/end in one time unit. Children must fall inside parents. Exclusive time subtracts the union of direct child intervals. This measures wall time, not CPU usage.
+## License
 
-## Integration
-
-Import `analyze` from `spanresidue` and pass pathlib.Path objects in the same order as the CLI. The CLI writes JSON to stdout and exits 0 on analysis, including findings. Invalid input exits 2. Use the JSON fields to set your own automation policy.
-
-## Scope
-
-Version 0.2.0. Uses only the Python standard library. Use trusted, bounded files and treat reports as potentially sensitive. Examples are synthetic. No network access or telemetry.
-
-MIT © 2026 Magnexis
+Released under the [MIT License](LICENSE) by Magnexis.

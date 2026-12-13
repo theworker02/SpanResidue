@@ -77,6 +77,32 @@ def concurrency(path: Path) -> dict:
     return reports
 
 
+def evaluate_limits(report: dict, limits: list[str]) -> list[dict]:
+    """Require every requested numeric ceiling to be satisfied."""
+    import math
+
+    checks = []
+    for rule in limits:
+        field, sep, raw = rule.partition("=")
+        actual = report.get(field)
+        if not sep or type(actual) not in (int, float):
+            raise ValueError(
+                "Input limit must reference a numeric field in the new analysis"
+            )
+        maximum = int(raw) if raw.lstrip("-").isdigit() else float(raw)
+        if not math.isfinite(maximum) or not math.isfinite(actual):
+            raise ValueError("Input limits must be finite")
+        checks.append(
+            {
+                "field": field,
+                "maximum": maximum,
+                "actual": actual,
+                "passed": actual <= maximum,
+            }
+        )
+    return checks
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("path0", type=Path, metavar="SPANS")
@@ -85,16 +111,58 @@ def main() -> None:
         action="store_true",
         help="Find hidden parallel work and the time uniquely occupied by each child span.",
     )
+    parser.add_argument(
+        "--frontier",
+        action="store_true",
+        help="Attribute each instant of a trace to its deepest active operations.",
+    )
+    parser.add_argument(
+        "--limit",
+        action="append",
+        default=[],
+        metavar="FIELD=MAX",
+        help="Fail with status 1 if a numeric frontier metric exceeds its ceiling. Repeatable.",
+    )
+    parser.add_argument(
+        "--html",
+        type=Path,
+        metavar="NEW_FILE.html",
+        help="Save an offline report without overwriting an existing file",
+    )
+    parser.add_argument("--version", action="version", version="%(prog)s 0.4.0")
     args = parser.parse_args()
+    if args.limit and not (args.frontier):
+        parser.error("--limit requires --frontier")
     try:
         result = analyze(args.path0)
         if args.concurrency:
             result["concurrency"] = concurrency(args.path0)
-        print(json.dumps(result, indent=2, allow_nan=False))
+        if args.frontier:
+            from spanresidue_analysis import frontier
+
+            report = frontier(args.path0)
+            result["frontier"] = report
+            if args.limit:
+                result["checks"] = evaluate_limits(report, args.limit)
+        payload = json.dumps(result, indent=2, allow_nan=False)
+        if args.html is not None:
+            from report_view import export_report
+
+            export_report(args.html, payload)
+        print(payload)
+        if any(not check["passed"] for check in result.get("checks", [])):
+            raise SystemExit(1)
+    except FileExistsError:
+        parser.error("Report destination already exists. Choose a new .html filename.")
+    except ValueError as exc:
+        if type(exc) is ValueError and exc.args and str(exc).startswith("Input "):
+            parser.error(str(exc))
+        parser.error(
+            "Invalid data or metric limit. Check input schema and FIELD=MAX values."
+        )
     except (
         OSError,
         IndexError,
-        ValueError,
         TypeError,
         KeyError,
         AttributeError,

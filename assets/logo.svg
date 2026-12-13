@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" role="img">
+<title>SpanResidue</title>
+<defs><linearGradient id="t" x2=".35" y2="1"><stop stop-color="#BCADFF"/><stop offset="1" stop-color="#7054E5"/></linearGradient></defs>
+<rect x="1" y="1" width="98" height="98" rx="24" fill="#101928" stroke="#354359" stroke-width="2"/>
+<g fill="url(#t)"><path d='M16 20h68v13H16zM16 43h16v14H16zM39 43h33v14H39zM16 67h47v13H16z'/><path fill='white' d='M71 67h13v13H71z'/></g></svg>
