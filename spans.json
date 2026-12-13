@@ -1,0 +1,19 @@
+[
+  {
+    "id": "root",
+    "start": 0,
+    "end": 100
+  },
+  {
+    "id": "read",
+    "parent": "root",
+    "start": 10,
+    "end": 50
+  },
+  {
+    "id": "parse",
+    "parent": "root",
+    "start": 30,
+    "end": 80
+  }
+]
