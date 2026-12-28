@@ -14,15 +14,35 @@ header,.brand,.actions,.tools,footer,.check{display:flex;align-items:center;gap:
 .check{padding:10px 0;border-bottom:1px solid var(--rule);flex-wrap:wrap}.check b{color:#99e7ba}.check.bad b{color:#ff9a95}h2{font-size:19px;letter-spacing:-.4px;margin:0;font-weight:600}.tools{margin:28px 0 14px;flex-wrap:wrap}
 #filter{width:220px;max-width:100%}.scroll{overflow:auto}table{width:100%;border-collapse:collapse;text-align:left;white-space:nowrap}th,td{padding:12px 15px;border-bottom:1px solid var(--rule);font-variant-numeric:tabular-nums}th{background:var(--surface);color:var(--sub);font-weight:500}th button{border:none;background:transparent;padding:0;border-radius:0}td:first-child{color:var(--accent)}tr:hover td{background:#ffffff05}.bar{display:inline-block;width:72px;height:6px;background:#303846;margin-left:14px;vertical-align:middle;border-radius:4px;overflow:hidden}.bar i{display:block;background:var(--accent);height:100%}#count{display:block;margin-top:10px}details{margin:24px 0;border:1px solid var(--rule);border-radius:8px;padding:14px 18px}pre{white-space:pre-wrap;overflow-wrap:anywhere;color:var(--sub);font-size:13px;max-height:55vh;overflow:auto}footer{margin:24px 0 32px}summary{font-weight:600}#empty{color:var(--sub);padding:14px}
 @media(max-width:650px){main{padding:0 16px}header{flex-wrap:wrap}.actions{gap:5px}.actions button{padding:8px}.brand{font-size:18px}#metrics{grid-template-columns:1fr 1fr}.metric{padding:0 12px;font-size:13px}.metric strong{font-size:24px}.bar{display:none}.tools input{width:100%}}
-@media print{body{background:white;--ink:#111;--sub:#444;--accent:#28476f;--surface:white;--rule:#ddd;color-scheme:light}.actions,#filter,details,.bar{display:none}main{padding:0}table{white-space:normal;font-size:11px}td,th{padding:5px;overflow-wrap:anywhere}.scroll{overflow:visible}}
+[hidden]{display:none!important}
+.search,.pages{display:flex;align-items:center;gap:8px}
+.search{max-width:100%}.search input{min-width:0;flex:1}
+.pages{margin-top:12px;flex-wrap:wrap}
+.pages #count{margin:0 auto 0 0}
+button:disabled{opacity:.55;cursor:default;color:var(--sub)}
+.scroll:focus-visible{outline-offset:1px}
+thead th[aria-sort]{color:var(--accent)}
+footer,.actions{flex-wrap:wrap}
+@media(prefers-color-scheme:light){
+ :root{color-scheme:light;--accent:#135991;--ink:#172438;--sub:#435470;--rule:#cbd5e1;--surface:#eff4fa}
+ body{background:#fff}button,input{border-color:#94a3b8}
+ .check b{color:#066043}.check.bad b{color:#ae2037}
+ .bar{background:#d6e1ec}tr:hover td{background:#f4f8fc}
+}
+@media(max-width:650px){.search{width:100%}.pages #count{flex-basis:100%}#metrics{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media print{.search,.pages button{display:none}body{background:white;--ink:#111;--sub:#444;--accent:#28476f;--surface:white;--rule:#ddd;color-scheme:light}.actions,#filter,details,.bar{display:none}main{padding:0}table{white-space:normal;font-size:11px}td,th{padding:5px;overflow-wrap:anywhere}.scroll{overflow:visible}}
 </style></head><body><main>
 <header><div class="brand"><img alt="" src="data:image/svg+xml;base64,@@ICON@@">SpanResidue</div>
 <div class="actions"><button id="save">Save JSON</button><button id="print">Print report</button></div></header>
 <div class="kicker">Magnexis &nbsp; / &nbsp; Offline report</div><h1 id="title">Analysis results</h1>
 <section id="metrics" aria-label="Measurements"></section><div id="checks"></div>
-<div class="tools"><h2 id="label">Report sections</h2><input type="search" id="filter" placeholder="Filter rows…" aria-label="Filter rows"></div>
-<div class="scroll"><table aria-labelledby="label"><thead><tr id="head"></tr></thead><tbody id="body"></tbody></table></div>
-<div id="empty" hidden>No rows match the filter.</div><small id="count" aria-live="polite"></small>
+<div class="tools"><h2 id="label">Report sections</h2><div class="search">
+<input type="search" id="filter" placeholder="Filter rows…" aria-label="Filter rows" aria-controls="body">
+<button id="clear" disabled>Clear</button></div></div>
+<div class="scroll" role="region" aria-labelledby="label" tabindex="0"><table aria-labelledby="label"><thead><tr id="head"></tr></thead><tbody id="body"></tbody></table></div>
+<div id="empty" hidden>No rows match the filter.</div><div class="pages"><small id="count" role="status" aria-live="polite" aria-atomic="true"></small>
+<button id="prev" aria-controls="body" hidden>Previous</button>
+<button id="next" aria-controls="body" hidden>Next</button></div>
 <details><summary>Full JSON result</summary><pre id="raw">@@PAYLOAD@@</pre></details>
 <footer><span>SpanResidue &nbsp; / &nbsp; v0.4.0</span><span>Processed locally</span></footer>
 </main><script>
@@ -64,27 +84,31 @@ for(const c of report.checks||[]){
  append(line,'span',label(c.field)+' · '+display(c.actual)+' / maximum '+display(c.maximum));
 }
 const peak=rows.reduce((a,row)=>Math.max(a,Math.abs(Number(row[cols[1]]))||0),0);
-let sortKey='',direction=1;
+const pageSize=50;
+let sortKey='',direction=1,offset=0,printing=false;
 const headers=[];
 for(const key of cols){
  const th=append(el('head'),'th');headers.push(th);
  const btn=append(th,'button',label(key)+' ↕');
  btn.onclick=()=>{
-  direction=sortKey===key?-direction:1;sortKey=key;
+  direction=sortKey===key?-direction:1;sortKey=key;offset=0;
   headers.forEach((h,i)=>{h.removeAttribute('aria-sort');h.firstChild.textContent=label(cols[i])+' ↕'});
   th.setAttribute('aria-sort',direction===1?'ascending':'descending');
   btn.textContent=label(key)+(direction===1?' ↑':' ↓');render();
  };
 }
 function render(){
- const query=el('filter').value.toLowerCase();
+ const query=el('filter').value.trim().toLowerCase();
+ el('clear').disabled=!el('filter').value;
  const list=rows.filter(r=>cols.some(c=>display(r[c]).toLowerCase().includes(query)));
  if(sortKey)list.sort((a,b)=>{
   const x=a[sortKey],y=b[sortKey];
   return direction*(typeof x==='number'&&typeof y==='number'?x-y:display(x).localeCompare(display(y)));
  });
  el('body').replaceChildren();
- for(const row of list){
+ const paged=!printing&&list.length>pageSize;
+ const end=Math.min(offset+pageSize,list.length);
+ for(const row of paged?list.slice(offset,end):list){
   const tr=append(el('body'),'tr');
   cols.forEach((key,i)=>{
    const v=row[key],td=append(tr,'td',display(v));
@@ -95,11 +119,31 @@ function render(){
    }
   });
  }
- el('count').textContent=list.length+' of '+rows.length+' rows';
+ el('prev').hidden=el('next').hidden=!paged;
+ el('prev').disabled=offset===0;
+ el('next').disabled=end>=list.length;
+ el('count').textContent=paged
+  ? `Rows ${offset+1}–${end} of ${list.length}`+(query?` matching (${rows.length} total)`:'')
+  : list.length+' of '+rows.length+' rows';
  el('empty').hidden=list.length!==0;
  el('empty').textContent=rows.length?'No rows match the filter.':'No entries in this section.';
 }
-el('filter').oninput=render;
+el('filter').oninput=()=>{offset=0;render()};
+el('clear').onclick=()=>{el('filter').value='';offset=0;render();el('filter').focus()};
+el('filter').onkeydown=event=>{
+ if(event.key==='Escape'&&!event.isComposing){event.preventDefault();el('clear').click()}
+};
+function movePage(delta){
+ offset+=delta;
+ render();
+ const region=document.querySelector('.scroll');
+ region.focus({preventScroll:true});
+ region.scrollIntoView({block:'start'});
+}
+el('prev').onclick=()=>movePage(-pageSize);
+el('next').onclick=()=>movePage(pageSize);
+window.addEventListener('beforeprint',()=>{printing=true;render()});
+window.addEventListener('afterprint',()=>{printing=false;render()});
 el('print').onclick=()=>window.print();
 el('save').onclick=()=>{
  const file=URL.createObjectURL(new Blob([el('raw').textContent],{type:'application/json'}));

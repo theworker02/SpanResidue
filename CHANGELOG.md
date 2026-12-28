@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Added light mode, keyboard-friendly filtering and 50-row pages to offline reports. Printing includes all matches, and JSON exports retain every result.
+
 - Compare saved frontier reports with `--baseline` and enforce repeatable `--max-delta` budgets.
 
 ## 0.4.0

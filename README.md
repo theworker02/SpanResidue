@@ -1,5 +1,11 @@
 <p align="center"><img src="assets/logo.svg" width="90" height="90" alt="SpanResidue logo"></p>
 <h1 align="center">SpanResidue</h1>
+<p align="center">
+  <a href="https://github.com/theworker02/SpanResidue/releases/latest"><img alt="Latest release" src="https://img.shields.io/github/v/release/theworker02/SpanResidue?style=flat-square&amp;color=14735C"/></a>
+  <a href="#quick-start"><img alt="Python 3.11 or later" src="https://img.shields.io/badge/Python-3.11%2B-24628B?style=flat-square"/></a>
+  <a href="assets/report.png"><img alt="Preview the offline report" src="https://img.shields.io/badge/report-offline-654B93?style=flat-square"/></a>
+  <a href="LICENSE"><img alt="MIT license" src="https://img.shields.io/badge/license-MIT-435466?style=flat-square"/></a>
+</p>
 <p align="center">Measure exclusive span time, sibling overlap and wall-time shares across concurrent operations.</p>
 <p align="center"><a href="#quick-start">Quick start</a> · <a href="#reading-the-report">Report guide</a> · <a href="docs/reference.md">Reference</a> · <a href="CHANGELOG.md">Changes</a> · <a href="LICENSE">MIT license</a></p>
 
@@ -37,9 +43,11 @@ Open the new file in your browser. The terminal still prints JSON. A report cann
 
 ## Reading the report
 
+Filter across all rows, then press **Escape** in the search field or choose **Clear** to start over. Tables with more than 50 matches have **Previous** and **Next** controls. Use Tab to focus a wide table and the arrow keys to scroll. Printing includes every matching row in the current sort order. Saving JSON keeps the complete analysis.
+
 Read and parse overlap for 20 units. Each receives ten of those units, so the combined attribution still matches the 100-unit trace.
 
-The screenshot uses this same example. The table shows **operations by attributed time**. Use the column headings to sort, type in the filter to narrow the rows, or expand the JSON to inspect the complete analysis. Bars compare the absolute values in the second column. The numbers retain their signs. **Save JSON** always exports the full result. **Print report** uses the visible table.
+The screenshot uses this same example. The table shows **operations by attributed time**. Use the column headings to sort, type in the filter to narrow the rows, or expand the JSON to inspect the complete analysis. Bars compare the absolute values in the second column. The numbers retain their signs. **Save JSON** always exports the full result. **Print report** includes all matching rows.
 
 Use one clock domain per file. Reconcile skewed timestamps before analysis and investigate unexpected overlap against the source trace.
 
