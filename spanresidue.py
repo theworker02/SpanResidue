@@ -103,6 +103,36 @@ def evaluate_limits(report: dict, limits: list[str]) -> list[dict]:
     return checks
 
 
+def baseline_changes(path: Path, report: dict) -> dict:
+    """Compare only top-level numeric metrics from this analysis."""
+    import math
+
+    limit = 16 * 1024 * 1024
+    try:
+        with path.open("rb") as stream:
+            raw = stream.read(limit + 1)
+        if len(raw) > limit:
+            raise ValueError("Input baseline exceeds 16 MiB")
+        data = json.loads(raw)
+    except (OSError, UnicodeError, json.JSONDecodeError) as exc:
+        raise ValueError("Input baseline must be a readable JSON report") from exc
+    previous = data.get("frontier") if isinstance(data, dict) else None
+    if not isinstance(previous, dict) or not previous:
+        raise ValueError("Input baseline requires a frontier report")
+    changes = {}
+    for field, current in report.items():
+        if type(current) not in (int, float):
+            continue
+        before = previous.get(field)
+        if type(before) not in (int, float) or not math.isfinite(before):
+            raise ValueError(f"Input baseline needs a finite number for {field}")
+        delta = current - before
+        if not math.isfinite(delta):
+            raise ValueError(f"Input delta for {field} must be finite")
+        changes[field] = {"previous": before, "current": current, "delta": delta}
+    return changes
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("path0", type=Path, metavar="SPANS")
@@ -130,7 +160,23 @@ def main() -> None:
         help="Save an offline report without overwriting an existing file",
     )
     parser.add_argument("--version", action="version", version="%(prog)s 0.4.0")
+    parser.add_argument(
+        "--baseline",
+        type=Path,
+        metavar="REPORT.json",
+        help="Compare numeric frontier metrics with a saved JSON report",
+    )
+    parser.add_argument(
+        "--max-delta",
+        action="append",
+        metavar="FIELD=MAX",
+        help="Fail when current minus baseline exceeds MAX (repeatable)",
+    )
     args = parser.parse_args()
+    if args.baseline is not None and not (args.frontier):
+        parser.error("--baseline requires --frontier")
+    if args.max_delta and args.baseline is None:
+        parser.error("--max-delta requires --baseline")
     if args.limit and not (args.frontier):
         parser.error("--limit requires --frontier")
     try:
@@ -144,13 +190,23 @@ def main() -> None:
             result["frontier"] = report
             if args.limit:
                 result["checks"] = evaluate_limits(report, args.limit)
+            if args.baseline is not None:
+                changes = baseline_changes(args.baseline, report)
+                result["changes"] = changes
+                if args.max_delta:
+                    deltas = {key: row["delta"] for key, row in changes.items()}
+                    result["delta_checks"] = evaluate_limits(deltas, args.max_delta)
         payload = json.dumps(result, indent=2, allow_nan=False)
         if args.html is not None:
             from report_view import export_report
 
             export_report(args.html, payload)
         print(payload)
-        if any(not check["passed"] for check in result.get("checks", [])):
+        if any(
+            not check["passed"]
+            for group in ("checks", "delta_checks")
+            for check in result.get(group, [])
+        ):
             raise SystemExit(1)
     except FileExistsError:
         parser.error("Report destination already exists. Choose a new .html filename.")

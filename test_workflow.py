@@ -31,6 +31,49 @@ class WorkflowTests(unittest.TestCase):
             timeout=15,
         )
 
+    def test_saved_report_replays_without_drift(self):
+        baseline = self.invoke()
+        self.assertEqual(baseline.returncode, 0, baseline.stderr)
+        path = self.folder / "baseline.json"
+        path.write_text(baseline.stdout, encoding="utf-8-sig")
+        run = self.invoke("--baseline", str(path), "--max-delta", "parallel=0")
+        self.assertEqual(run.returncode, 0, run.stderr)
+        result = json.loads(run.stdout)
+        self.assertTrue(result["delta_checks"][0]["passed"])
+        self.assertEqual(result["changes"]["parallel"]["delta"], 0)
+
+    def test_regression_preserves_absolute_checks_and_baseline(self):
+        data = json.loads(self.invoke().stdout)
+        data["frontier"]["parallel"] -= 1
+        path = self.save(data)
+        before = path.read_bytes()
+        run = self.invoke(
+            "--baseline",
+            str(path),
+            "--max-delta",
+            "parallel=0",
+            "--limit",
+            "parallel=1000000",
+        )
+        self.assertEqual(run.returncode, 1, run.stderr)
+        result = json.loads(run.stdout)
+        self.assertEqual(result["changes"]["parallel"]["delta"], 1)
+        self.assertTrue(result["checks"][0]["passed"])
+        self.assertFalse(result["delta_checks"][0]["passed"])
+        self.assertEqual(path.read_bytes(), before)
+
+    def test_rejects_invalid_baselines(self):
+        data = json.loads(self.invoke().stdout)
+        data["frontier"]["parallel"] = True
+        for invalid in ([], {}, data):
+            run = self.invoke("--baseline", str(self.save(invalid)))
+            self.assertEqual(run.returncode, 2)
+            self.assertIn("baseline", run.stderr)
+        self.assertEqual(self.invoke("--max-delta", "parallel=0").returncode, 2)
+        self.assertEqual(
+            self.invoke("--baseline", str(self.folder / "absent")).returncode, 2
+        )
+
     def test_exact_ceiling(self):
         run = self.invoke("--limit", "parallel=20")
         self.assertEqual(run.returncode, 0, run.stderr)

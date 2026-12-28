@@ -1,5 +1,9 @@
 # Changes
 
+## Unreleased
+
+- Compare saved frontier reports with `--baseline` and enforce repeatable `--max-delta` budgets.
+
 ## 0.4.0
 
 Added portable HTML reports with a searchable, sortable table, print support, full JSON export and exclusive output creation. Added --version and a project-specific SVG mark.

@@ -69,6 +69,24 @@ The sweep treats intervals as half-open. Zero-duration children consume no time 
 
 The selectors can be combined in one invocation. The default mode reports an index of sections in HTML. Use the frontier option to see the dedicated table shown above.
 
+## Compare repeat runs
+
+Save a known-good result once. On later runs, keep the baseline and replace the
+sample input with the next measurement.
+
+~~~sh
+python spanresidue.py spans.json --frontier > baseline.json
+python spanresidue.py spans.json --frontier --baseline baseline.json --max-delta parallel=0
+~~~
+
+Use the same time units and comparable operations. More parallel time can be desirable, so choose a budget only when overlap is a constraint.
+
+The `changes` object lists previous, current and signed delta values for numeric
+fields in `frontier`. Repeat `--max-delta FIELD=MAX` to cap multiple increases.
+Equality passes. A failed delta or absolute `--limit` exits 1 after emitting the
+report. Missing or incompatible reports, nonnumeric metrics and files over
+16 MiB exit 2. Keep baseline files separate from output redirection.
+
 ## Build checks
 
 Use repeatable limits when a result should affect a build. Each check uses a numeric field in the frontier object. Equality passes. Base your threshold on representative inputs. The value below intentionally fails against the bundled sample.
